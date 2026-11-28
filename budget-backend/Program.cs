@@ -5,22 +5,30 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using System.Security.Claims;
+using Microsoft.AspNetCore.HttpOverrides;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// --- 1. THE "ALLOW EVERYTHING" CORS POLICY ---
+// --- 1. RESTRICTED CORS POLICY (AppSec Fix) ---
+// Read allowed origins from Cors__AllowedOrigins (comma-separated) or fallback to localhost in Dev
+var allowedOriginsRaw = builder.Configuration["Cors:AllowedOrigins"];
+var allowedOrigins = string.IsNullOrWhiteSpace(allowedOriginsRaw)
+    ? new[] { "http://localhost:4200", "http://localhost:8080" }
+    : allowedOriginsRaw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
 builder.Services.AddCors(options =>
 {
- options.AddPolicy("OpenPolicy", policy =>
- {
- policy.AllowAnyOrigin() // This allows ANY frontend to connect
- .AllowAnyHeader()
- .AllowAnyMethod();
- });
+    options.AddPolicy("RestrictedCors", policy =>
+    {
+        policy.WithOrigins(allowedOrigins)
+              .AllowAnyHeader()
+              .AllowAnyMethod();
+    });
 });
 // ----------------------------------------------
 
 builder.Services.AddControllers();
+builder.Services.AddHealthChecks();
 
 // No fallback on purpose: the key must come from env var Security__SecretKey or user secrets.
 var jwtSecretKey = builder.Configuration["Security:SecretKey"];
@@ -72,16 +80,25 @@ if (app.Environment.IsDevelopment())
  app.UseSwaggerUI();
 }
 
-// --- 2. THE ORDER IS CRITICAL ---
- // Must be BEFORE Auth and Controllers
+app.UseForwardedHeaders(new ForwardedHeadersOptions
+{
+    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
+});
 
-// Comment this out to stay on http://localhost:5078
-// app.UseHttpsRedirection(); 
+// Security headers (AppSec / OWASP ZAP hardening)
+app.Use(async (context, next) =>
+{
+    context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    context.Response.Headers["X-Frame-Options"] = "DENY";
+    context.Response.Headers["Referrer-Policy"] = "no-referrer";
+    await next();
+});
 
+app.UseCors("RestrictedCors");
 app.UseAuthentication();
-app.UseCors("OpenPolicy");
 app.UseAuthorization();
 app.MapControllers();
+app.MapHealthChecks("/health");
 
 
 
