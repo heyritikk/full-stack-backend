@@ -1,0 +1,91 @@
+# CD Pipeline for UAT Environment (Manual Trigger + Approval Gate)
+# Build Once, Promote Everywhere: uses verified images from ghcr.io
+
+trigger: none
+
+pool:
+  vmImage: 'ubuntu-latest'
+
+stages:
+
+  # ── STAGE 1: Deploy to Azure UAT (Terraform + OIDC) ──────
+  - stage: Deploy_UAT
+    displayName: 'Deploy to Azure UAT'
+    jobs:
+      - deployment: Deploy_UAT_Infra
+        environment: 'UAT'
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+
+                - checkout: self
+                  displayName: 'Code download karo'
+
+                - task: AzureCLI@2
+                  name: TerraformApply
+                  displayName: 'Terraform Apply (UAT)'
+                  inputs:
+                    azureSubscription: 'azure-connections'
+                    scriptType: 'bash'
+                    scriptLocation: 'inlineScript'
+                    addSpnToEnvironment: true
+                    workingDirectory: '$(Build.SourcesDirectory)/infra'
+                    inlineScript: |
+                      set -e
+                      export ARM_CLIENT_ID="$servicePrincipalId"
+                      export ARM_OIDC_TOKEN="$idToken"
+                      export ARM_TENANT_ID="$tenantId"
+                      export ARM_SUBSCRIPTION_ID=$(az account show --query id -o tsv)
+                      export ARM_USE_OIDC=true
+
+                      curl -sL "https://releases.hashicorp.com/terraform/1.9.8/terraform_1.9.8_linux_amd64.zip" -o /tmp/terraform.zip
+                      mkdir -p "$HOME/.local/bin"
+                      unzip -qo /tmp/terraform.zip -d "$HOME/.local/bin"
+                      export PATH="$HOME/.local/bin:$PATH"
+                      rm -f /tmp/terraform.zip
+
+                      terraform init \
+                        -backend-config="resource_group_name=rg-terraform-state" \
+                        -backend-config="storage_account_name=ritiktfstate2026" \
+                        -backend-config="container_name=tfstate" \
+                        -backend-config="key=uat.terraform.tfstate"
+
+                      terraform apply -auto-approve \
+                        -var="environment=uat" \
+                        -var="resource_group_name=rg-budget-uat" \
+                        -var="backend_image=ghcr.io/heyritikk/budget-backend:latest" \
+                        -var="frontend_image=ghcr.io/heyritikk/budget-frontend:latest"
+
+                      WEB_URL=$(terraform output -raw web_url)
+                      API_URL=$(terraform output -raw api_url)
+                      echo "UAT Web URL: $WEB_URL"
+                      echo "UAT API URL: $API_URL"
+                      echo "##vso[task.setvariable variable=webUrl;isOutput=true]$WEB_URL"
+                      echo "##vso[task.setvariable variable=apiUrl;isOutput=true]$API_URL"
+
+  # ── STAGE 2: DAST — OWASP ZAP Baseline Scan ─────────────
+  - stage: DAST_OWASP_ZAP_UAT
+    displayName: 'OWASP ZAP (UAT DAST Scan)'
+    dependsOn: Deploy_UAT
+    variables:
+      webUrl: $[ stageDependencies.Deploy_UAT.Deploy_UAT_Infra.outputs['Deploy_UAT_Infra.TerraformApply.webUrl'] ]
+    jobs:
+      - job: ZAP_Scan
+        steps:
+
+          - script: |
+              echo "Scanning live UAT URL: $(webUrl)"
+              mkdir -p $(Build.ArtifactStagingDirectory)/zap
+              chmod 777 $(Build.ArtifactStagingDirectory)/zap
+              docker run --rm \
+                -v $(Build.ArtifactStagingDirectory)/zap:/zap/wrk:rw \
+                ghcr.io/zaproxy/zaproxy:stable \
+                zap-baseline.py -t "$(webUrl)" -r zap-uat-report.html -I
+            displayName: 'OWASP ZAP se live UAT scan karo'
+
+          - task: PublishBuildArtifacts@1
+            displayName: 'ZAP UAT Report upload karo'
+            inputs:
+              PathtoPublish: '$(Build.ArtifactStagingDirectory)/zap'
+              ArtifactName: 'owasp-zap-uat-report'
