@@ -5,7 +5,13 @@ variable "environment" {
 }
 
 variable "location" {
-  description = "Azure region for all resources"
+  description = "Azure region for Resource Group, Key Vault, and SQL"
+  type        = string
+  default     = "eastus"
+}
+
+variable "app_location" {
+  description = "Azure region for Container Apps Environment (Free Trial allows 1 per region)"
   type        = string
   default     = "eastus"
 }
