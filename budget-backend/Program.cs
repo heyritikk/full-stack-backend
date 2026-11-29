@@ -74,6 +74,13 @@ builder.Services.AddScoped<NotificationService>();
 
 var app = builder.Build();
 
+// Ensure database and seeded departments are migrated on startup
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    db.Database.Migrate();
+}
+
 if (app.Environment.IsDevelopment())
 {
  app.UseSwagger();

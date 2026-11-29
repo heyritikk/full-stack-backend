@@ -8,6 +8,10 @@ terraform {
       source  = "hashicorp/azurerm"
       version = "~> 3.100"
     }
+    random = {
+      source  = "hashicorp/random"
+      version = "~> 3.6"
+    }
   }
 }
 
@@ -77,6 +81,73 @@ resource "azurerm_role_assignment" "api_kv_secrets_user" {
   principal_id         = azurerm_user_assigned_identity.api.principal_id
 }
 
+# Terraform deployer ko Key Vault Secrets Officer role (taaki secrets write kar sake)
+resource "azurerm_role_assignment" "deployer_kv_secrets_officer" {
+  scope                = azurerm_key_vault.main.id
+  role_definition_name = "Key Vault Secrets Officer"
+  principal_id         = data.azurerm_client_config.current.object_id
+}
+
+# 5b. Auto-generated strong passwords (no hardcoded secrets!)
+resource "random_password" "jwt_secret" {
+  length  = 48
+  special = false
+}
+
+resource "random_password" "sql_admin" {
+  length  = 24
+  special = true
+  override_special = "!@#%^*()-_"
+}
+
+# Store secrets in Key Vault
+resource "azurerm_key_vault_secret" "jwt_secret" {
+  #checkov:skip=CKV_AZURE_41:Expiration date omitted for learning project
+  #checkov:skip=CKV_AZURE_114:Content type optional for JWT secret
+  name         = "jwt-secret-key"
+  value        = random_password.jwt_secret.result
+  key_vault_id = azurerm_key_vault.main.id
+  depends_on   = [azurerm_role_assignment.deployer_kv_secrets_officer]
+}
+
+resource "azurerm_key_vault_secret" "sql_password" {
+  #checkov:skip=CKV_AZURE_41:Expiration date omitted for learning project
+  #checkov:skip=CKV_AZURE_114:Content type optional for SQL password
+  name         = "sql-admin-password"
+  value        = random_password.sql_admin.result
+  key_vault_id = azurerm_key_vault.main.id
+  depends_on   = [azurerm_role_assignment.deployer_kv_secrets_officer]
+}
+
+# 5c. Azure SQL Server & Database (Basic tier ~Rs 380/mo from free credits)
+resource "azurerm_mssql_server" "main" {
+  #checkov:skip=CKV_AZURE_23:Auditing skipped in learning tier to avoid extra storage cost
+  #checkov:skip=CKV_AZURE_24:Auditing policy skipped in learning tier
+  #checkov:skip=CKV_AZURE_113:Public network access needed for Container Apps without VNet
+  name                         = "sql-budget-${var.environment}-rk"
+  resource_group_name          = azurerm_resource_group.main.name
+  location                     = azurerm_resource_group.main.location
+  version                      = "12.0"
+  administrator_login          = "sqladmin"
+  administrator_login_password = random_password.sql_admin.result
+  minimum_tls_version          = "1.2"
+}
+
+resource "azurerm_mssql_firewall_rule" "allow_azure" {
+  name             = "AllowAzureServices"
+  server_id        = azurerm_mssql_server.main.id
+  start_ip_address = "0.0.0.0"
+  end_ip_address   = "0.0.0.0"
+}
+
+resource "azurerm_mssql_database" "main" {
+  #checkov:skip=CKV_AZURE_224:Zone redundancy not supported on Basic SKU
+  #checkov:skip=CKV_AZURE_229:Geo-redundant backup skipped to stay within free credits
+  name      = "BudgetTrackerDb"
+  server_id = azurerm_mssql_server.main.id
+  sku_name  = "Basic"
+}
+
 # 6. Container Apps Environment
 resource "azurerm_container_app_environment" "main" {
   name                       = "cae-budget-${var.environment}"
@@ -106,6 +177,23 @@ resource "azurerm_container_app" "api" {
       image  = var.backend_image
       cpu    = 0.25
       memory = "0.5Gi"
+
+      env {
+        name  = "ASPNETCORE_ENVIRONMENT"
+        value = "Production"
+      }
+      env {
+        name  = "Security__SecretKey"
+        value = random_password.jwt_secret.result
+      }
+      env {
+        name  = "ConnectionStrings__DefaultConnection"
+        value = "Server=tcp:${azurerm_mssql_server.main.fully_qualified_domain_name},1433;Initial Catalog=${azurerm_mssql_database.main.name};Persist Security Info=False;User ID=sqladmin;Password=${random_password.sql_admin.result};MultipleActiveResultSets=False;Encrypt=True;TrustServerCertificate=False;Connection Timeout=30;"
+      }
+      env {
+        name  = "Cors__AllowedOrigins"
+        value = "https://ca-budget-web-${var.environment}.${azurerm_container_app_environment.main.default_domain}"
+      }
     }
   }
 
@@ -136,6 +224,11 @@ resource "azurerm_container_app" "web" {
       image  = var.frontend_image
       cpu    = 0.25
       memory = "0.5Gi"
+
+      env {
+        name  = "API_URL"
+        value = "https://${azurerm_container_app.api.ingress[0].fqdn}/api"
+      }
     }
   }
 

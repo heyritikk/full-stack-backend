@@ -25,7 +25,7 @@ export interface Expense {
 export class ExpenseService {
 
  // Backend runs on http://localhost:5078 (see launchSettings)
- private baseUrl = 'http://localhost:5078/api';
+ private baseUrl = (window as any).__env?.apiUrl || 'http://localhost:5078/api';
 
  constructor(private http: HttpClient) { }
 

@@ -39,6 +39,8 @@ stages:
                       export ARM_SUBSCRIPTION_ID=$(az account show --query id -o tsv)
                       export ARM_USE_OIDC=true
 
+                      az provider register --namespace Microsoft.Sql --wait
+
                       curl -sL "https://releases.hashicorp.com/terraform/1.9.8/terraform_1.9.8_linux_amd64.zip" -o /tmp/terraform.zip
                       mkdir -p "$HOME/.local/bin"
                       unzip -qo /tmp/terraform.zip -d "$HOME/.local/bin"

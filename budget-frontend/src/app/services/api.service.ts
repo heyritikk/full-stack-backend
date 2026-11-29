@@ -52,7 +52,7 @@ export interface UserSummary {
  providedIn: 'root'
 })
 export class ApiService {
- private apiUrl = 'http://localhost:5078/api';
+ private apiUrl = (window as any).__env?.apiUrl || 'http://localhost:5078/api';
 
  constructor(private http: HttpClient) { }
 

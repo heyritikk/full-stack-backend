@@ -22,3 +22,5 @@ COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist/planera-frontend/browser /usr/share/nginx/html
 
 EXPOSE 8080
+
+CMD ["/bin/sh", "-c", "printf 'window.__env = { apiUrl: \"%s\" };\\n' \"${API_URL:-http://localhost:5078/api}\" > /tmp/env.js && exec nginx -g 'daemon off;'"]

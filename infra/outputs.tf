@@ -1,11 +1,11 @@
 output "api_url" {
-  description = "Public URL of the Backend API Container App"
-  value       = "https://${azurerm_container_app.api.latest_revision_fqdn}"
+  description = "Permanent Public URL of the Backend API Container App"
+  value       = "https://${azurerm_container_app.api.ingress[0].fqdn}"
 }
 
 output "web_url" {
-  description = "Public URL of the Frontend Web Container App"
-  value       = "https://${azurerm_container_app.web.latest_revision_fqdn}"
+  description = "Permanent Public URL of the Frontend Web Container App"
+  value       = "https://${azurerm_container_app.web.ingress[0].fqdn}"
 }
 
 output "key_vault_uri" {

@@ -16,7 +16,7 @@ export interface Budget {
 export class BudgetService {
 
  // Backend runs on http://localhost:5078 (see launchSettings)
- baseUrl = 'http://localhost:5078/api';
+ baseUrl = (window as any).__env?.apiUrl || 'http://localhost:5078/api';
 
  constructor(private http: HttpClient) {}
 

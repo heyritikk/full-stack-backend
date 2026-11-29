@@ -21,7 +21,7 @@ export interface NotificationsResponse {
  providedIn: 'root'
 })
 export class NotificationService {
- private baseUrl = 'http://localhost:5078/api/notifications';
+ private baseUrl = `${(window as any).__env?.apiUrl || 'http://localhost:5078/api'}/notifications`;
 
  constructor(private http: HttpClient) {}
 
