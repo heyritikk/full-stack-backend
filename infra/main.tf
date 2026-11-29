@@ -124,6 +124,9 @@ resource "azurerm_mssql_server" "main" {
   #checkov:skip=CKV_AZURE_23:Auditing skipped in learning tier to avoid extra storage cost
   #checkov:skip=CKV_AZURE_24:Auditing policy skipped in learning tier
   #checkov:skip=CKV_AZURE_113:Public network access needed for Container Apps without VNet
+  #checkov:skip=CKV2_AZURE_27:SQL auth used with Key Vault secret for EF Core learning setup; Entra auth for prod
+  #checkov:skip=CKV2_AZURE_45:Private endpoint skipped in learning tier to avoid VNet/PE cost
+  #checkov:skip=CKV2_AZURE_2:SQL Vulnerability Assessment skipped to avoid extra storage/Defender cost
   name                         = "sql-budget-${var.environment}-rk"
   resource_group_name          = azurerm_resource_group.main.name
   location                     = azurerm_resource_group.main.location
@@ -134,6 +137,7 @@ resource "azurerm_mssql_server" "main" {
 }
 
 resource "azurerm_mssql_firewall_rule" "allow_azure" {
+  #checkov:skip=CKV2_AZURE_34:0.0.0.0 is Azure AllowAzureServices rule needed by Container Apps without VNet
   name             = "AllowAzureServices"
   server_id        = azurerm_mssql_server.main.id
   start_ip_address = "0.0.0.0"
