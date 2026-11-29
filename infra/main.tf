@@ -128,7 +128,7 @@ resource "azurerm_mssql_server" "main" {
   #checkov:skip=CKV2_AZURE_27:SQL auth used with Key Vault secret for EF Core learning setup; Entra auth for prod
   #checkov:skip=CKV2_AZURE_45:Private endpoint skipped in learning tier to avoid VNet/PE cost
   #checkov:skip=CKV2_AZURE_2:SQL Vulnerability Assessment skipped to avoid extra storage/Defender cost
-  name                         = "sql-budget-${var.environment}-rk"
+  name                         = "sql-budget-${var.environment}-rk26"
   resource_group_name          = azurerm_resource_group.main.name
   location                     = var.sql_location
   version                      = "12.0"
