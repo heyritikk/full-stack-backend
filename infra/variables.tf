@@ -28,6 +28,18 @@ variable "existing_cae_rg" {
   default     = ""
 }
 
+variable "sql_location" {
+  description = "Azure region for Azure SQL Server (eastus is often restricted on Free Trial)"
+  type        = string
+  default     = "centralus"
+}
+
+variable "runner_ip" {
+  description = "Optional CIDR IP of the CI/CD runner for JIT Key Vault firewall access"
+  type        = string
+  default     = ""
+}
+
 variable "resource_group_name" {
   description = "Resource group name"
   type        = string

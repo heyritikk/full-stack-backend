@@ -53,8 +53,12 @@ stages:
                         -backend-config="container_name=tfstate" \
                         -backend-config="key=prod.terraform.tfstate"
 
+                      RUNNER_IP=$(curl -s https://api.ipify.org)
+                      az keyvault network-rule add --name kv-budget-prod-rk --ip-address "${RUNNER_IP}/32" > /dev/null 2>&1 || true
+
                       terraform apply -auto-approve \
                         -var="environment=prod" \
+                        -var="runner_ip=${RUNNER_IP}/32" \
                         -var="existing_cae_name=cae-budget-sit" \
                         -var="existing_cae_rg=rg-budget-sit" \
                         -var="resource_group_name=rg-budget-prod" \

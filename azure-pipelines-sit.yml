@@ -53,8 +53,12 @@ stages:
                         -backend-config="container_name=tfstate" \
                         -backend-config="key=sit.terraform.tfstate"
 
+                      RUNNER_IP=$(curl -s https://api.ipify.org)
+                      az keyvault network-rule add --name kv-budget-sit-rk --ip-address "${RUNNER_IP}/32" > /dev/null 2>&1 || true
+
                       terraform apply -auto-approve \
                         -var="environment=sit" \
+                        -var="runner_ip=${RUNNER_IP}/32" \
                         -var="resource_group_name=rg-budget-sit" \
                         -var="backend_image=ghcr.io/heyritikk/budget-backend:latest" \
                         -var="frontend_image=ghcr.io/heyritikk/budget-frontend:latest"
