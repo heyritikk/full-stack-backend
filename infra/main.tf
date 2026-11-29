@@ -152,18 +152,30 @@ resource "azurerm_mssql_database" "main" {
   sku_name  = "Basic"
 }
 
-# 6. Container Apps Environment
+# 6. Container Apps Environment (create on SIT; reuse on UAT/PROD due to Free Trial 1-CAE global limit)
 resource "azurerm_container_app_environment" "main" {
+  count                      = var.existing_cae_name == "" ? 1 : 0
   name                       = "cae-budget-${var.environment}"
   location                   = var.app_location
   resource_group_name        = azurerm_resource_group.main.name
   log_analytics_workspace_id = azurerm_log_analytics_workspace.main.id
 }
 
+data "azurerm_container_app_environment" "shared" {
+  count               = var.existing_cae_name != "" ? 1 : 0
+  name                = var.existing_cae_name
+  resource_group_name = var.existing_cae_rg
+}
+
+locals {
+  cae_id             = var.existing_cae_name != "" ? data.azurerm_container_app_environment.shared[0].id : azurerm_container_app_environment.main[0].id
+  cae_default_domain = var.existing_cae_name != "" ? data.azurerm_container_app_environment.shared[0].default_domain : azurerm_container_app_environment.main[0].default_domain
+}
+
 # 7. Container App — .NET Backend API (scale to zero = free when idle)
 resource "azurerm_container_app" "api" {
   name                         = "ca-budget-api-${var.environment}"
-  container_app_environment_id = azurerm_container_app_environment.main.id
+  container_app_environment_id = local.cae_id
   resource_group_name          = azurerm_resource_group.main.name
   revision_mode                = "Single"
 
@@ -196,7 +208,7 @@ resource "azurerm_container_app" "api" {
       }
       env {
         name  = "Cors__AllowedOrigins"
-        value = "https://ca-budget-web-${var.environment}.${azurerm_container_app_environment.main.default_domain}"
+        value = "https://ca-budget-web-${var.environment}.${local.cae_default_domain}"
       }
     }
   }
@@ -215,7 +227,7 @@ resource "azurerm_container_app" "api" {
 # 8. Container App — Angular Frontend Web (scale to zero = free when idle)
 resource "azurerm_container_app" "web" {
   name                         = "ca-budget-web-${var.environment}"
-  container_app_environment_id = azurerm_container_app_environment.main.id
+  container_app_environment_id = local.cae_id
   resource_group_name          = azurerm_resource_group.main.name
   revision_mode                = "Single"
 

@@ -11,9 +11,21 @@ variable "location" {
 }
 
 variable "app_location" {
-  description = "Azure region for Container Apps Environment (Free Trial allows 1 per region)"
+  description = "Azure region for Container Apps Environment"
   type        = string
   default     = "eastus"
+}
+
+variable "existing_cae_name" {
+  description = "Optional existing Container App Environment name to reuse (for Free Trial 1-CAE limit)"
+  type        = string
+  default     = ""
+}
+
+variable "existing_cae_rg" {
+  description = "Resource group of the existing Container App Environment"
+  type        = string
+  default     = ""
 }
 
 variable "resource_group_name" {

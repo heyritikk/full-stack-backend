@@ -55,7 +55,8 @@ stages:
 
                       terraform apply -auto-approve \
                         -var="environment=prod" \
-                        -var="app_location=eastus2" \
+                        -var="existing_cae_name=cae-budget-sit" \
+                        -var="existing_cae_rg=rg-budget-sit" \
                         -var="resource_group_name=rg-budget-prod" \
                         -var="backend_image=ghcr.io/heyritikk/budget-backend:latest" \
                         -var="frontend_image=ghcr.io/heyritikk/budget-frontend:latest"
