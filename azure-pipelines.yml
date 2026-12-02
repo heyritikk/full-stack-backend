@@ -32,6 +32,8 @@ stages:
               scannerMode: 'dotnet'
               projectKey: 'heyritikk_full-stack-backend'
               projectName: 'full-stack-backend'
+              extraProperties: |
+                sonar.qualitygate.wait=true
 
           - script: dotnet restore InternalBudgetTracker.csproj
             workingDirectory: budget-backend

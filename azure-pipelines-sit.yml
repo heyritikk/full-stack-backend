@@ -3,6 +3,12 @@
 
 trigger: none
 
+parameters:
+  - name: imageTag
+    displayName: 'Immutable Image Tag (BuildId from Develop CI)'
+    type: string
+    default: 'latest'
+
 pool:
   vmImage: 'ubuntu-latest'
 
@@ -60,8 +66,8 @@ stages:
                         -var="environment=sit" \
                         -var="runner_ip=${RUNNER_IP}/32" \
                         -var="resource_group_name=rg-budget-sit" \
-                        -var="backend_image=ghcr.io/heyritikk/budget-backend:latest" \
-                        -var="frontend_image=ghcr.io/heyritikk/budget-frontend:latest"
+                        -var="backend_image=ghcr.io/heyritikk/budget-backend:${{ parameters.imageTag }}" \
+                        -var="frontend_image=ghcr.io/heyritikk/budget-frontend:${{ parameters.imageTag }}"
 
                       WEB_URL=$(terraform output -raw web_url)
                       API_URL=$(terraform output -raw api_url)
