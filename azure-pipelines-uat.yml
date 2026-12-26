@@ -2,6 +2,7 @@
 # Build Once, Promote Everywhere: uses verified images from ghcr.io
 
 trigger: none
+pr: none
 
 parameters:
   - name: imageTag
@@ -47,7 +48,7 @@ stages:
 
                       az provider register --namespace Microsoft.Sql --wait
 
-                      curl -sL "https://releases.hashicorp.com/terraform/1.9.8/terraform_1.9.8_linux_amd64.zip" -o /tmp/terraform.zip
+                      curl --proto '=https' --tlsv1.2 -sL "https://releases.hashicorp.com/terraform/1.9.8/terraform_1.9.8_linux_amd64.zip" -o /tmp/terraform.zip
                       mkdir -p "$HOME/.local/bin"
                       unzip -qo /tmp/terraform.zip -d "$HOME/.local/bin"
                       export PATH="$HOME/.local/bin:$PATH"
@@ -59,7 +60,7 @@ stages:
                         -backend-config="container_name=tfstate" \
                         -backend-config="key=uat.terraform.tfstate"
 
-                      RUNNER_IP=$(curl -s https://api.ipify.org)
+                      RUNNER_IP=$(curl --proto '=https' --tlsv1.2 -s https://api.ipify.org)
                       az keyvault network-rule add --name kv-budget-uat-rk --ip-address "${RUNNER_IP}/32" > /dev/null 2>&1 || true
 
                       terraform apply -auto-approve \
