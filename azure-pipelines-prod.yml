@@ -2,6 +2,13 @@
 # Build Once, Promote Everywhere: promotes verified images from ghcr.io without rebuilding
 
 trigger: none
+pr: none
+
+parameters:
+  - name: imageTag
+    displayName: 'Immutable Image Tag (BuildId tested in SIT/UAT)'
+    type: string
+    default: 'latest'
 
 pool:
   vmImage: 'ubuntu-latest'
@@ -41,7 +48,7 @@ stages:
 
                       az provider register --namespace Microsoft.Sql --wait
 
-                      curl -sL "https://releases.hashicorp.com/terraform/1.9.8/terraform_1.9.8_linux_amd64.zip" -o /tmp/terraform.zip
+                      curl --proto '=https' --tlsv1.2 -sL "https://releases.hashicorp.com/terraform/1.9.8/terraform_1.9.8_linux_amd64.zip" -o /tmp/terraform.zip
                       mkdir -p "$HOME/.local/bin"
                       unzip -qo /tmp/terraform.zip -d "$HOME/.local/bin"
                       export PATH="$HOME/.local/bin:$PATH"
@@ -53,7 +60,7 @@ stages:
                         -backend-config="container_name=tfstate" \
                         -backend-config="key=prod.terraform.tfstate"
 
-                      RUNNER_IP=$(curl -s https://api.ipify.org)
+                      RUNNER_IP=$(curl --proto '=https' --tlsv1.2 -s https://api.ipify.org)
                       az keyvault network-rule add --name kv-budget-prod-rk --ip-address "${RUNNER_IP}/32" > /dev/null 2>&1 || true
 
                       terraform apply -auto-approve \
@@ -62,8 +69,8 @@ stages:
                         -var="existing_cae_name=cae-budget-sit" \
                         -var="existing_cae_rg=rg-budget-sit" \
                         -var="resource_group_name=rg-budget-prod" \
-                        -var="backend_image=ghcr.io/heyritikk/budget-backend:latest" \
-                        -var="frontend_image=ghcr.io/heyritikk/budget-frontend:latest"
+                        -var="backend_image=ghcr.io/heyritikk/budget-backend:${{ parameters.imageTag }}" \
+                        -var="frontend_image=ghcr.io/heyritikk/budget-frontend:${{ parameters.imageTag }}"
 
                       WEB_URL=$(terraform output -raw web_url)
                       API_URL=$(terraform output -raw api_url)

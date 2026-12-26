@@ -32,6 +32,8 @@ stages:
               scannerMode: 'dotnet'
               projectKey: 'heyritikk_full-stack-backend'
               projectName: 'full-stack-backend'
+              extraProperties: |
+                sonar.qualitygate.wait=true
 
           - script: dotnet restore InternalBudgetTracker.csproj
             workingDirectory: budget-backend
@@ -65,7 +67,7 @@ stages:
             inputs:
               versionSpec: '22.x'
 
-          - script: npm ci
+          - script: npm ci --ignore-scripts
             workingDirectory: budget-frontend
             displayName: 'npm packages install karo'
 
@@ -85,7 +87,7 @@ stages:
             displayName: 'Code download karo'
 
           - script: |
-              curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b /usr/local/bin
+              curl --proto '=https' --tlsv1.2 -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b /usr/local/bin
             displayName: 'Trivy install karo'
 
           - script: docker build -t budget-backend:scan -f $(Build.SourcesDirectory)/budget-backend/Dockerfile $(Build.SourcesDirectory)/budget-backend
